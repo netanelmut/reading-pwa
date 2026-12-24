@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>קריאה יומית לקבוצה</title>
+  <meta name="description" content="חלוקת חלקי קריאה יומית לקבוצה, עם תזכורות">
+  <meta name="theme-color" content="#0f3d3e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="קריאה יומית">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <img class="header-logo" src="icons/logo.jpg" alt="לוגו האפליקציה" width="64" height="64">
+      <div>
+        <h1>קריאה יומית</h1>
+        <p id="header-subtitle">חלוקת חלקים לקבוצה</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="demo-banner" class="banner banner-warn" hidden>
+      ⚠️ <strong>מצב דמו:</strong> עדיין לא הוגדר Firebase בקובץ <code>config.js</code>,
+      אז הנתונים נשמרים רק במכשיר הזה ולא משותפים עם הקבוצה, והתזכורות לא יעבדו.
+      ראה README, שלבים 1–3.
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <section class="card" id="name-card">
+      <label for="name-input"><strong>השם שלך</strong> (פעם אחת, נשמר במכשיר)</label>
+      <div class="row">
+        <input id="name-input" type="text" autocomplete="name" maxlength="40"
+               placeholder="למשל: נתנאל" enterkeyhint="done">
+        <button id="name-save" class="btn btn-primary" type="button">שמירה</button>
+      </div>
+      <p class="hint" id="name-hint">השם יופיע ליד החלקים שתיקח.</p>
+    </section>
+
+    <section class="card" id="notify-card">
+      <div class="row row-between">
+        <div>
+          <strong>🔔 תזכורות לטלפון</strong>
+          <p class="hint" id="notify-status">תזכורת ב־19:00 לקריאת מחר, וב־12:00 למי שעוד לא קרא.</p>
+        </div>
+        <button id="notify-btn" class="btn btn-primary" type="button">הפעל תזכורות</button>
+      </div>
+      <details class="install-help">
+        <summary>איך מתקינים את האפליקציה על הטלפון?</summary>
+        <div class="install-cols">
+          <div>
+            <h3>אנדרואיד (Chrome)</h3>
+            <ol>
+              <li>פתח את הקישור ב־Chrome.</li>
+              <li>לחץ על כפתור ההתקנה כאן למטה, או תפריט ⋮ ← <strong>התקנת אפליקציה</strong> / הוספה למסך הבית.</li>
+              <li>פתח את האפליקציה מהאייקון ולחץ <strong>הפעל תזכורות</strong> ואשר.</li>
+            </ol>
+            <button id="install-btn" class="btn" type="button" hidden>📲 התקנת האפליקציה</button>
+          </div>
+          <div>
+            <h3>אייפון (Safari)</h3>
+            <ol>
+              <li>פתח את הקישור ב־<strong>Safari</strong> (חובה, לא Chrome).</li>
+              <li>לחץ על כפתור השיתוף ⬆️ ← <strong>הוסף למסך הבית</strong>.</li>
+              <li>סגור את Safari ופתח את האפליקציה מהאייקון החדש במסך הבית.</li>
+              <li>לחץ <strong>הפעל תזכורות</strong> ואשר. (נדרש iOS 16.4 ומעלה.)</li>
+            </ol>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="בחירת יום">
+      <button class="tab" role="tab" data-tab="today" type="button">היום</button>
+      <button class="tab" role="tab" data-tab="tomorrow" type="button">מחר</button>
+      <button class="tab" role="tab" data-tab="history" type="button">ימים קודמים</button>
+    </nav>
+
+    <section id="day-view" aria-live="polite"></section>
+    <section id="history-view" hidden></section>
+
+    <footer class="footer">
+      <p>הלוח השבועי: ראשון שירת הבריאה · שני איגרת הרמב״ן · שלישי פרשת בלק ·
+         רביעי תיקון הנפש · חמישי תיקון הכללי · שישי שיר השירים + ספר דברים</p>
+    </footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+rules_version = '2';
+// חוקי אבטחה לקבוצת קריאה סגורה בלי התחברות.
+// פשרה מודעת: מי שמחזיק את קישור האפליקציה יכול לקרוא/לכתוב את מצב
+// הימים (לקיחות וסימונים) — כמו סקר בקבוצת ווטסאפ. טוקני ההתראות
+// אינם ניתנים לקריאה מהלקוח, ורשומות השליחה סגורות לגמרי.
+// ראה הסבר מלא ב-README.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isDayData(data) {
+      return data.keys().hasOnly(['claims', 'statuses', 'updatedAt'])
+        && data.claims is map && data.claims.size() <= 40
+        && data.statuses is map && data.statuses.size() <= 60;
+    }
+
+    match /days/{date} {
+      allow read: if true;
+      allow create, update: if isDayData(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /tokens/{tokenId} {
+      // הלקוח רק רושם/מעדכן את הטוקן שלו; קריאה ומחיקה רק מהשרת
+      // (סקריפט השליחה עם Service Account עוקף את החוקים).
+      allow read, delete: if false;
+      allow create, update: if request.resource.data.keys()
+            .hasOnly(['token', 'name', 'userAgent', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() < 4096;
+    }
+
+    match /sent/{slotId} {
+      allow read, write: if false; // רק סקריפט השליחה (Admin SDK)
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
