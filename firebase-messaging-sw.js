@@ -4,7 +4,7 @@ importScripts("config.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
-const APP_CACHE = "reading-pwa-v3";
+const APP_CACHE = "reading-pwa-v4";
 const TEXT_CACHE = "sefaria-texts-v1";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
@@ -76,6 +76,9 @@ if (cfg.firebase && cfg.firebase.apiKey && !String(cfg.firebase.apiKey).startsWi
       badge: "icons/icon-192.png",
       dir: "rtl",
       lang: "he",
+      vibrate: [200, 100, 200, 100, 400],
+      tag: "reading-reminder",
+      renotify: true,
       data: { url: data.url || "./index.html" },
     });
   });
