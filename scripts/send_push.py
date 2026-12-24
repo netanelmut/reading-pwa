@@ -156,7 +156,7 @@ def main() -> int:
         batch = tokens[i:i + 500]
         message = messaging.MulticastMessage(
             tokens=[t for _, t in batch],
-            notification=messaging.Notification(title=title, body=body),
+            # data-only: ה-service worker מציג פעם אחת (עם אייקון/רטט)
             data={"title": title, "body": body, "url": app_url or "./index.html"},
             webpush=webpush,
         )
