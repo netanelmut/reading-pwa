@@ -203,12 +203,17 @@ function statusKey(sectionId, name) {
 }
 
 /* ---------- פעולות על המצב המשותף ---------- */
+// בחירה מרובה: כמה אנשים יכולים לקחת את אותו חלק. claims[key] הוא מערך.
+// תאימות לאחור: ערך ישן כאובייקט יחיד מנורמל למערך.
+function claimList(v) { return !v ? [] : (Array.isArray(v) ? v : [v]); }
+
 async function claimPortion(date, key) {
   if (!requireName()) return;
   if (demoMode) {
     const d = demoLoad(date);
-    if (d.claims[key] && d.claims[key].name !== myName) { toast("החלק כבר נלקח"); return; }
-    d.claims[key] = { name: myName, at: Date.now() };
+    const list = claimList(d.claims[key]);
+    if (list.some((c) => c.name === myName)) { toast("כבר לקחת את החלק הזה"); return; }
+    d.claims[key] = [...list, { name: myName, at: Date.now() }];
     demoSave(date, d); renderCurrent(); return;
   }
   const ref = db.collection("days").doc(date);
@@ -216,23 +221,23 @@ async function claimPortion(date, key) {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const data = snap.exists ? snap.data() : { claims: {}, statuses: {} };
-      const existing = (data.claims || {})[key];
-      if (existing && existing.name !== myName) throw new Error("taken:" + existing.name);
       data.claims = data.claims || {};
-      data.claims[key] = { name: myName, at: Date.now() };
+      const list = claimList(data.claims[key]);
+      if (list.some((c) => c.name === myName)) throw new Error("mine");
+      data.claims[key] = [...list, { name: myName, at: Date.now() }];
       data.updatedAt = Date.now();
       tx.set(ref, data);
     });
     toast("החלק שלך ✅");
   } catch (e) {
-    toast(String(e.message).startsWith("taken:")
-      ? `החלק כבר נלקח על ידי ${e.message.slice(6)}` : "שגיאה, נסה שוב");
+    toast(e.message === "mine" ? "כבר לקחת את החלק הזה" : "שגיאה, נסה שוב");
   }
 }
 async function unclaimPortion(date, key) {
   if (demoMode) {
     const d = demoLoad(date);
-    if (d.claims[key] && d.claims[key].name === myName) delete d.claims[key];
+    const rest = claimList(d.claims[key]).filter((c) => c.name !== myName);
+    if (rest.length) d.claims[key] = rest; else delete d.claims[key];
     demoSave(date, d); renderCurrent(); return;
   }
   const ref = db.collection("days").doc(date);
@@ -240,8 +245,9 @@ async function unclaimPortion(date, key) {
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const data = snap.data();
-    if (data.claims && data.claims[key] && data.claims[key].name === myName) {
-      delete data.claims[key];
+    if (data.claims && data.claims[key]) {
+      const rest = claimList(data.claims[key]).filter((c) => c.name !== myName);
+      if (rest.length) data.claims[key] = rest; else delete data.claims[key];
       data.updatedAt = Date.now();
       tx.set(ref, data);
     }
@@ -302,25 +308,25 @@ function renderDay(date, data) {
         + `</div>`;
     }
     if (sec.portions.length) {
-      const taken = sec.portions.filter((_, i) => data.claims[`${sec.id}:${i}`]).length;
+      const taken = sec.portions.filter((_, i) => claimList(data.claims[`${sec.id}:${i}`]).length).length;
       html += `<p class="progress">נלקחו ${taken} מתוך ${sec.portions.length} חלקים</p>
         <div class="progress-bar"><div class="progress-fill" style="width:${Math.round(taken / sec.portions.length * 100)}%"></div></div>
         <div class="portions">`;
       sec.portions.forEach((p, i) => {
         const key = `${sec.id}:${i}`;
-        const claim = data.claims[key];
-        const mine = claim && claim.name === myName;
-        html += `<div class="portion ${claim ? (mine ? "mine" : "") : "free"}">
+        const list = claimList(data.claims[key]);
+        const mine = list.some((c) => c.name === myName);
+        html += `<div class="portion ${list.length ? (mine ? "mine" : "") : "free"}">
           <div>
             <div class="portion-label">${esc(p.label)}</div>
-            <div class="portion-who">${claim
-              ? `נלקח על ידי <strong>${esc(claim.name)}</strong>${mine ? " (אתה)" : ""}`
+            <div class="portion-who">${list.length
+              ? `נלקח על ידי ` + list.map((c) => `<strong>${esc(c.name)}</strong>${c.name === myName ? " (אתה)" : ""}`).join(", ")
               : `<span class="free-tag">פנוי</span>`}</div>
           </div>
           <div class="row" style="margin:0">
             <button class="btn btn-small" data-read="${sec.id}:${i}" type="button">📖 קרא</button>
-            ${claim
-              ? (mine ? `<button class="btn btn-small" data-unclaim="${key}" type="button">בטל לקיחה</button>` : "")
+            ${mine
+              ? `<button class="btn btn-small" data-unclaim="${key}" type="button">בטל לקיחה</button>`
               : `<button class="btn btn-small btn-primary" data-claim="${key}" type="button">קח חלק</button>`}
           </div>
         </div>`;
