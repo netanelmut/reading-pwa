@@ -1,0 +1,6 @@
+# סודות — לעולם לא בריפו!
+*service-account*.json
+*firebase-adminsdk*.json
+.env
+__pycache__/
+*.zip
