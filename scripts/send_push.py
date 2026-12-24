@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""שליחת תזכורות Push לקבוצת הקריאה דרך Firebase Cloud Messaging.
+
+רץ מ-GitHub Actions כל שעה; הסקריפט בודק את השעה ב-Asia/Jerusalem
+(כך שעון קיץ/חורף מטופל אוטומטית) ושולח רק בחלונות הנכונים:
+  * 19:00 בימים א׳–ה׳  -> תזכורת לקריאת מחר (ב׳–ו׳)
+  * 09:00 ביום שישי     -> ספר דברים
+  * 12:00 בימים א׳–ו׳   -> "מי כבר קרא?"
+בשבת לא נשלח כלום (ולכן לקריאת יום ראשון אין תזכורת ערב שלפני).
+
+הגנת כפילות: מסמך sent/{תאריך-חלון} ב-Firestore נוצר לפני השליחה;
+אם כבר קיים, לא שולחים שוב (גם אם ה-workflow רץ פעמיים).
+
+סוד: FIREBASE_SERVICE_ACCOUNT_JSON — תוכן קובץ ה-Service Account
+מ-Firebase, כ-GitHub Secret. לעולם לא בקוד/בריפו.
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Asia/Jerusalem")
+
+# weekday של פייתון: שני=0 ... ראשון=6. ממירים ליום קריאה: ראשון=0..שבת=6
+READING_TITLES = {
+    0: "שירת הבריאה",
+    1: "איגרת הרמב״ן",
+    2: "פרשת בלק",
+    3: "תיקון הנפש",
+    4: "תיקון הכללי",
+    5: "שיר השירים + ספר דברים",
+}
+DAY_NAMES = {0: "ראשון", 1: "שני", 2: "שלישי", 3: "רביעי", 4: "חמישי", 5: "שישי"}
+
+
+def reading_weekday(dt: datetime) -> int:
+    """ראשון=0 ... שבת=6"""
+    return (dt.weekday() + 1) % 7
+
+
+def decide_slot(now: datetime):
+    """מחזיר (slot_id, title, body) או None אם עכשיו לא זמן תזכורת."""
+    wd = reading_weekday(now)
+    date = now.strftime("%Y-%m-%d")
+    if now.hour == 19 and wd in (0, 1, 2, 3, 4):  # א׳–ה׳ בערב -> מחר ב׳–ו׳
+        tomorrow = wd + 1
+        return (
+            f"{date}-evening",
+            f"מחר יום {DAY_NAMES[tomorrow]}: {READING_TITLES[tomorrow]} 📖",
+            "היכנסו לאפליקציה, קחו חלק וסמנו קיבלתי.",
+        )
+    if now.hour == 9 and wd == 5:  # שישי בבוקר
+        return (
+            f"{date}-friday",
+            "יום שישי: ספר דברים 📖",
+            "היכנסו לאפליקציה, קחו פרשה וסמנו קיבלתי. גם שיר השירים היום.",
+        )
+    if now.hour == 12 and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
+        return (
+            f"{date}-noon",
+            f"תזכורת קריאה יומית: {READING_TITLES[wd]}",
+            "מי כבר קרא? סמנו קראתי ✅ באפליקציה.",
+        )
+    return None
+
+
+def forced_slot(kind: str, now: datetime):
+    """חלון ידני לבדיקה מה-workflow_dispatch."""
+    wd = reading_weekday(now)
+    stamp = now.strftime("%Y-%m-%d-%H%M%S")
+    if kind == "test":
+        return (f"test-{stamp}", "בדיקת תזכורת 📖",
+                "אם קיבלת את זה, ההתראות עובדות!")
+    if kind == "evening":
+        tomorrow = (wd + 1) % 7
+        title = READING_TITLES.get(tomorrow, "קריאה")
+        return (f"manual-{stamp}", f"מחר: {title} 📖",
+                "היכנסו לאפליקציה, קחו חלק וסמנו קיבלתי.")
+    if kind == "noon":
+        title = READING_TITLES.get(wd, "קריאה יומית")
+        return (f"manual-{stamp}", f"תזכורת קריאה יומית: {title}",
+                "מי כבר קרא? סמנו קראתי ✅ באפליקציה.")
+    if kind == "friday":
+        return (f"manual-{stamp}", "יום שישי: ספר דברים 📖",
+                "היכנסו לאפליקציה, קחו פרשה וסמנו קיבלתי.")
+    return None
+
+
+def init_firebase():
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+    if not raw:
+        sys.exit("חסר FIREBASE_SERVICE_ACCOUNT_JSON (GitHub Secret). ראה README שלב 5.")
+    try:
+        info = json.loads(raw)
+    except json.JSONDecodeError:
+        sys.exit("FIREBASE_SERVICE_ACCOUNT_JSON אינו JSON תקין — הדבק את כל תוכן הקובץ.")
+    firebase_admin.initialize_app(credentials.Certificate(info))
+    return firestore.client()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="שליחת תזכורות קריאה")
+    parser.add_argument("--slot", default="auto",
+                        choices=["auto", "evening", "noon", "friday", "test"],
+                        help="auto = לפי השעה בישראל; השאר לבדיקה ידנית")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="רק להדפיס מה היה נשלח, בלי Firebase")
+    args = parser.parse_args()
+
+    now = datetime.now(TZ)
+    slot = decide_slot(now) if args.slot == "auto" else forced_slot(args.slot, now)
+    print(f"עכשיו בישראל: {now:%Y-%m-%d %H:%M} (יום קריאה {reading_weekday(now)})")
+    if slot is None:
+        print("לא זמן תזכורת — לא שולחים כלום.")
+        return 0
+    slot_id, title, body = slot
+    print(f"חלון: {slot_id}\nכותרת: {title}\nגוף: {body}")
+    if args.dry_run:
+        print("(dry-run, לא נשלח)")
+        return 0
+
+    from firebase_admin import messaging
+
+    db = init_firebase()
+
+    # הגנת כפילות: יצירת מסמך החלון; אם קיים — כבר נשלח.
+    sent_ref = db.collection("sent").document(slot_id)
+    try:
+        sent_ref.create({"title": title, "at": now.isoformat()})
+    except Exception:
+        print(f"החלון {slot_id} כבר נשלח בעבר — מדלגים.")
+        return 0
+
+    token_docs = list(db.collection("tokens").stream())
+    tokens = [(d.id, d.to_dict().get("token")) for d in token_docs]
+    tokens = [(doc_id, t) for doc_id, t in tokens if t]
+    if not tokens:
+        print("אין טוקנים רשומים עדיין — אף אחד לא הפעיל תזכורות באפליקציה.")
+        return 0
+    print(f"שולחים ל-{len(tokens)} מכשירים…")
+
+    app_url = os.environ.get("APP_URL", "").strip()
+    webpush = None
+    if app_url.startswith("https://"):
+        webpush = messaging.WebpushConfig(
+            fcm_options=messaging.WebpushFCMOptions(link=app_url))
+
+    sent_ok = 0
+    dead = []
+    for i in range(0, len(tokens), 500):  # מגבלת FCM למנה
+        batch = tokens[i:i + 500]
+        message = messaging.MulticastMessage(
+            tokens=[t for _, t in batch],
+            notification=messaging.Notification(title=title, body=body),
+            data={"title": title, "body": body, "url": app_url or "./index.html"},
+            webpush=webpush,
+        )
+        response = messaging.send_each_for_multicast(message)
+        sent_ok += response.success_count
+        for (doc_id, _), result in zip(batch, response.responses):
+            if not result.success:
+                code = getattr(result.exception, "code", "") or ""
+                print(f"  נכשל {doc_id[:8]}…: {code} {result.exception}")
+                if code in ("messaging/registration-token-not-registered",
+                            "messaging/invalid-registration-token",
+                            "messaging/invalid-argument"):
+                    dead.append(doc_id)
+    for doc_id in dead:
+        db.collection("tokens").document(doc_id).delete()
+    print(f"נשלח בהצלחה ל-{sent_ok}, נוקו {len(dead)} טוקנים מתים.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
