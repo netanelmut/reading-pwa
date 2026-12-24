@@ -1,0 +1,40 @@
+name: תזכורות קריאה
+
+# רץ כל שעה (בדקה 07 UTC). הסקריפט בודק את השעה ב-Asia/Jerusalem
+# ושולח רק ב-19:00 / 12:00 / שישי 09:00 שעון ישראל — כך שעון
+# קיץ/חורף מטופל בלי לשנות את ה-cron. הגנת כפילות ב-Firestore.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "איזו תזכורת לשלוח עכשיו (לבדיקה)"
+        type: choice
+        default: test
+        options: [test, evening, noon, friday, auto]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reading-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: התקנת תלויות
+        run: pip install -r scripts/requirements.txt
+      - name: שליחת תזכורת (אם זה הזמן)
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          # אופציונלי: Settings → Secrets and variables → Actions → Variables
+          # APP_URL = כתובת האפליקציה ב-GitHub Pages (נפתחת בלחיצה על ההתראה)
+          APP_URL: ${{ vars.APP_URL }}
+        run: python scripts/send_push.py --slot "${{ inputs.slot || 'auto' }}"
