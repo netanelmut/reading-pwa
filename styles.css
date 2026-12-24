@@ -197,3 +197,8 @@ code { direction: ltr; unicode-bidi: embed; background: rgba(0,0,0,.06); padding
   background: #fff; border-top: 1px solid var(--border);
 }
 .reader-foot .btn[disabled] { opacity: .4; }
+
+/* גופן כתב תורה */
+body,h1,h2,h3,.btn,.tab,.portion-label,.reader-text{font-family:"Frank Ruhl Libre","David Libre",David,serif;}
+h1{font-weight:900;letter-spacing:.02em;}
+.reader-text{font-size:1.25rem;line-height:1.9;}
