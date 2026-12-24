@@ -29,7 +29,7 @@ body {
   padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
 }
 .header-inner { max-width: 640px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
-.header-logo { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 38% 30%; border: 2px solid rgba(255,255,255,.65); flex: none; }
+.header-logo { width: 56px; height: 64px; border-radius: 28px 28px 10px 10px; object-fit: cover; flex: none; }
 .app-header h1 { margin: 0; font-size: 24px; }
 .app-header p { margin: 0; opacity: .85; font-size: 14px; }
 .container { max-width: 640px; margin: 0 auto; padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); }

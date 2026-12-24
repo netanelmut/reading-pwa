@@ -4,7 +4,7 @@ importScripts("config.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
-const APP_CACHE = "reading-pwa-v4";
+const APP_CACHE = "reading-pwa-v5";
 const TEXT_CACHE = "sefaria-texts-v1";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
@@ -73,7 +73,7 @@ if (cfg.firebase && cfg.firebase.apiKey && !String(cfg.firebase.apiKey).startsWi
     self.registration.showNotification(n.title || data.title || "תזכורת קריאה 📖", {
       body: n.body || data.body || "",
       icon: "icons/icon-192.png",
-      badge: "icons/icon-192.png",
+      badge: "icons/badge.png",
       dir: "rtl",
       lang: "he",
       vibrate: [200, 100, 200, 100, 400],
