@@ -22,6 +22,7 @@
       <img class="header-logo" src="icons/logo.jpg" alt="לוגו האפליקציה" width="64" height="64">
       <div>
         <h1>קריאה יומית</h1>
+        <p id="hebrew-date"></p>
         <p id="header-subtitle">להצלחת משפחה מוטחדה</p>
       </div>
     </div>
@@ -99,5 +100,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <script src="app.js"></script>
 <script>setTimeout(()=>document.getElementById("splash").classList.add("hide"),1400)</script>
+<script>document.getElementById("hebrew-date").textContent=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long",year:"numeric"}).format(new Date())</script>
 </body>
 </html>
