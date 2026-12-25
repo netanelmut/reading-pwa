@@ -37,7 +37,8 @@
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <section class="card" id="name-card">
+    <details class="card" id="settings"><summary><strong>⚙️ הגדרות</strong></summary>
+<section class="card" id="name-card">
       <label for="name-input"><strong>השם שלך</strong> (פעם אחת, נשמר במכשיר)</label>
       <div class="row">
         <input id="name-input" type="text" autocomplete="name" maxlength="40"
@@ -79,6 +80,8 @@
         </div>
       </details>
     </section>
+
+    </details>
 
     <nav class="tabs" role="tablist" aria-label="בחירת יום">
       <button class="tab" role="tab" data-tab="today" type="button">היום</button>

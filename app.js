@@ -183,6 +183,7 @@ $("#name-save").addEventListener("click", () => {
   renderCurrent();
 });
 nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#name-save").click(); });
+if (!myName) document.getElementById("settings").open = true;
 if (myName) $("#name-hint").textContent = `שלום ${myName}! אפשר לשנות שם ולשמור שוב.`;
 
 /* ---------- עזרים ---------- */

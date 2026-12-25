@@ -206,3 +206,5 @@ h1{font-weight:900;letter-spacing:.02em;}
 #splash img{width:120px;height:120px;border-radius:28px}
 #splash .splash-title{font-size:2.2rem;font-weight:900}
 #splash.hide{opacity:0;pointer-events:none}
+#settings summary{cursor:pointer;font-size:1.1rem;padding:4px 0}
+#settings .card{box-shadow:none;border:1px solid #e5e0d5;margin-top:12px}
