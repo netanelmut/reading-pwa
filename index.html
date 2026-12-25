@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700;900&display=swap" rel="stylesheet"></head>
 <body>
+<div id="splash"><img src="icons/logo.jpg" alt=""><div class="splash-title">קריאה יומית</div></div>
   <header class="app-header">
     <div class="header-inner">
       <img class="header-logo" src="icons/logo.jpg" alt="לוגו האפליקציה" width="64" height="64">
@@ -97,5 +98,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <script src="app.js"></script>
+<script>setTimeout(()=>document.getElementById("splash").classList.add("hide"),1400)</script>
 </body>
 </html>
