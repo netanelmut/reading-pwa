@@ -103,7 +103,7 @@
 <script>setTimeout(()=>document.getElementById("splash").classList.add("hide"),1400)</script>
 <script>document.getElementById("hebrew-date").textContent=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long",year:"numeric"}).format(new Date())</script>
 <script>
-const YAHRZEITS=[{day:15,month:"אדר",name:"רפאל (רפול) בן יוחנן"},{day:6,month:"תשרי",name:"טוראן בת משה חיים"},{day:5,month:"טבת",name:"יוחנן הן חנום"}];
+const YAHRZEITS=[{day:29,month:"אב",name:"יוסף בן מרים"},{day:15,month:"אדר",name:"רפאל (רפול) בן יוחנן"},{day:6,month:"תשרי",name:"טוראן בת משה חיים"},{day:5,month:"טבת",name:"יוחנן הן חנום"}];
 const parts=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long"}).formatToParts(new Date());
 const d=+parts.find(x=>x.type==="day").value, m=parts.find(x=>x.type==="month").value;
 const hit=YAHRZEITS.filter(y=>y.day===d&&m.includes(y.month));
