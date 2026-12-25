@@ -101,7 +101,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <script src="app.js"></script>
 <script>setTimeout(()=>document.getElementById("splash").classList.add("hide"),1400)</script>
-<script>document.getElementById("hebrew-date").textContent=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long",year:"numeric"}).format(new Date())</script>
+<script>(()=>{const G=["","א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ז׳","ח׳","ט׳","י׳","י״א","י״ב","י״ג","י״ד","ט״ו","ט״ז","י״ז","י״ח","י״ט","כ׳","כ״א","כ״ב","כ״ג","כ״ד","כ״ה","כ״ו","כ״ז","כ״ח","כ״ט","ל׳"];
+const Y=n=>{const h=Math.floor(n/100)%10,t=Math.floor(n/10)%10,o=n%10;const H=["","ק","ר","ש","ת","תק","תר","תש","תת","תתק"],T=["","י","כ","ל","מ","נ","ס","ע","פ","צ"],O=["","א","ב","ג","ד","ה","ו","ז","ח","ט"];let r=H[h]+T[t]+O[o];if(r.endsWith("יה"))r=r.slice(0,-2)+"טו";if(r.endsWith("יו"))r=r.slice(0,-2)+"טז";return r.length>1?r.slice(0,-1)+"״"+r.slice(-1):r+"׳"};
+const parts=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long",year:"numeric"}).formatToParts(new Date());
+const d=+parts.find(x=>x.type==="day").value,m=parts.find(x=>x.type==="month").value,y=+parts.find(x=>x.type==="year").value;
+document.getElementById("hebrew-date").textContent=`${G[d]} ב${m} ${Y(y)}`})()</script>
 <script>
 const YAHRZEITS=[{day:22,month:"ניסן",name:"מנצור (מנשה) בן גוהר"},{day:22,month:"טבת",name:"נחמיה שם טוב"},{day:7,month:"טבת",name:"קרן בת יפה"},{day:4,month:"טבת",name:"מזל דוד"},{day:4,month:"חשוון",name:"חנה בת דניאל ושרונה"},{day:20,month:"אב",name:"שרה רביב (דדש) בת שמואל"},{day:20,month:"אלול",name:"שרה המדאני כהן בת גוהר"},{day:28,month:"תמוז",name:"מרדכי (סירוס) בן מונבר"},{day:23,month:"חשוון",name:"ניסן גלעדי בן רחל"},{day:8,month:"טבת",name:"עזיזה (ליזה) בת מולקי"},{day:21,month:"שבט",name:"שלמה בן מונבר"},{day:5,month:"שבט",name:"מרים בת יצחק וחנום"},{day:29,month:"אב",name:"יוסף בן מרים"},{day:15,month:"אדר",name:"רפאל (רפול) בן יוחנן"},{day:6,month:"תשרי",name:"טוראן בת משה חיים"},{day:5,month:"טבת",name:"יוחנן הן חנום"}];
 const parts=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long"}).formatToParts(new Date());
