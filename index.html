@@ -116,5 +116,11 @@ const d=+parts.find(x=>x.type==="day").value, m=parts.find(x=>x.type==="month").
 const hit=YAHRZEITS.filter(y=>y.day===d&&m.includes(y.month));
 if(hit.length)document.getElementById("yahrzeit").textContent=hit.map(y=>`הקריאה היא לעילוי נשמת ${y.name} ז״ל, שהיום יום פקודתו`).join(" · ");
 </script>
+<script>
+const FAMILIES=["דונל","שמיר","עקליאן","סרוסי","ראדטאלב","חקק","מיתר","קורן","ללזרי","מוטחדה","כהן","מלמד"];
+const dayNum=Math.floor(Date.now()/86400000);
+let seed=dayNum; const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+document.getElementById("header-subtitle").textContent="להצלחת משפחת "+FAMILIES[Math.floor(rnd()*FAMILIES.length)];
+</script>
 </body>
 </html>
