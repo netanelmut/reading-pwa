@@ -44,26 +44,28 @@ def decide_slot(now: datetime):
     """מחזיר (slot_id, title, body) או None אם עכשיו לא זמן תזכורת."""
     wd = reading_weekday(now)
     date = now.strftime("%Y-%m-%d")
-    if now.hour == 19 and wd in (0, 1, 2, 3, 4):  # א׳–ה׳ בערב -> מחר ב׳–ו׳
+    # חלון של שעתיים לכל תזכורת: GitHub מעכב/מדלג על ריצות מתוזמנות,
+    # והגנת הכפילות ב-Firestore מונעת שליחה כפולה בתוך החלון.
+    if now.hour in (19, 20) and wd in (0, 1, 2, 3, 4):  # א׳–ה׳ בערב -> מחר ב׳–ו׳
         tomorrow = wd + 1
         return (
             f"{date}-evening",
             f"מחר יום {DAY_NAMES[tomorrow]}: {READING_TITLES[tomorrow]} 📖",
             "היכנסו לאפליקציה, קחו חלק וסמנו קיבלתי.",
         )
-    if now.hour == 9 and wd == 5:  # שישי בבוקר
+    if now.hour in (9, 10) and wd == 5:  # שישי בבוקר
         return (
             f"{date}-friday",
             "יום שישי: ספר דברים 📖",
             "היכנסו לאפליקציה, קחו פרשה וסמנו קיבלתי. גם שיר השירים היום.",
         )
-    if now.hour == 21 and wd == 6:  # מוצאי שבת -> סימון קראתי על ספר דברים של שישי
+    if now.hour in (21, 22) and wd == 6:  # מוצאי שבת -> סימון קראתי על ספר דברים של שישי
         return (
             f"{date}-motzei-shabbat",
             "מוצאי שבת: ספר דברים 📖",
             "מי שקרא בשבת, סמנו קראתי ✅ באפליקציה.",
         )
-    if now.hour == 12 and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
+    if now.hour in (12, 13) and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
         return (
             f"{date}-noon",
             f"תזכורת קריאה יומית: {READING_TITLES[wd]}",
