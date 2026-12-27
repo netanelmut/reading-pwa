@@ -64,7 +64,6 @@ const PARNASA_END = [
 
 const SCHEDULE = {
   0: [{ id: "shirat", title: "שירת הבריאה",
-        note: "פרק שירה השלם לפי המקור שנתנאל שלח (נר להצדיק): הקדמה, פרקים א׳–ו׳ בחלוקה לחלקים, ובקשה לאחר האמירה. הפירוש ״ירננו עצי היער״ שבדף אינו כלול — קישור למקור בתחתית מסך הקריאה.",
         source: { label: "פרק שירה – שירת הבריאה השלם, נר להצדיק", url: SRC_SHIRA },
         intro: { label: "הקדמה לפרק שירה", blocks: [{ paragraphs: SHIRA_INTRO }] },
         outro: { label: "בקשה לאחר אמירת פרק שירה",
@@ -302,11 +301,8 @@ function renderDay(date, data) {
   for (const sec of sections) {
     html += `<h3 class="section-title">${esc(sec.title)}</h3>`;
     if (sec.note) html += `<p class="hint">${esc(sec.note)}</p>`;
-    if (sec.intro || sec.outro) {
-      html += `<div class="row">`
-        + (sec.intro ? `<button class="btn btn-small" data-read-extra="${sec.id}:-2" type="button">📖 ${esc(sec.intro.label)}</button>` : "")
-        + (sec.outro ? `<button class="btn btn-small" data-read-extra="${sec.id}:-3" type="button">📖 ${esc(sec.outro.label)}</button>` : "")
-        + `</div>`;
+    if (sec.intro) {
+      html += `<div class="row"><button class="btn btn-small" data-read-extra="${sec.id}:-2" type="button">📖 ${esc(sec.intro.label)}</button></div>`;
     }
     if (sec.portions.length) {
       const taken = sec.portions.filter((_, i) => claimList(data.claims[`${sec.id}:${i}`]).length).length;
@@ -335,6 +331,9 @@ function renderDay(date, data) {
       html += `</div>`;
     } else if (sec.wholeRefs) {
       html += `<div class="row"><button class="btn btn-primary" data-read-whole="${sec.id}" type="button">📖 קרא את ${esc(sec.title)}</button></div>`;
+    }
+    if (sec.outro) {
+      html += `<div class="row"><button class="btn btn-small" data-read-extra="${sec.id}:-3" type="button">📖 ${esc(sec.outro.label)}</button></div>`;
     }
     const labels = sec.statusLabels || { received: "קיבלתי", read: "קראתי ✅" };
     const myStatus = data.statuses[statusKey(sec.id, myName)] || {};
