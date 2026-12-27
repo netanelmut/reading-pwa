@@ -156,6 +156,7 @@ def main() -> int:
     webpush = None
     if app_url.startswith("https://"):
         webpush = messaging.WebpushConfig(
+            headers={"Urgency": "high"},
             fcm_options=messaging.WebpushFCMOptions(link=app_url))
 
     sent_ok = 0
@@ -180,6 +181,9 @@ def main() -> int:
                     dead.append(doc_id)
     for doc_id in dead:
         db.collection("tokens").document(doc_id).delete()
+    if sent_ok == 0:
+        sent_ref.delete()
+        print("אף מכשיר לא קיבל — מחקנו את סימון החלון כדי לנסות שוב בריצה הבאה.")
     print(f"נשלח בהצלחה ל-{sent_ok}, נוקו {len(dead)} טוקנים מתים.")
     return 0
 
