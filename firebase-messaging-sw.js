@@ -72,8 +72,8 @@ if (cfg.firebase && cfg.firebase.apiKey && !String(cfg.firebase.apiKey).startsWi
     const data = payload.data || {};
     self.registration.showNotification(n.title || data.title || "תזכורת קריאה 📖", {
       body: n.body || data.body || "",
-      icon: "icons/icon-192.png",
-      badge: "icons/badge.png",
+      icon: "https://netanelmut.github.io/reading-pwa/icons/icon-192.png",
+      badge: "https://netanelmut.github.io/reading-pwa/icons/badge.png",
       dir: "rtl",
       lang: "he",
       vibrate: [200, 100, 200, 100, 400],
