@@ -74,10 +74,10 @@ const SCHEDULE = {
         wholeRefs: ["Iggeret_HaRamban"], wholeLabel: "איגרת הרמב״ן — הטקסט המלא",
         statusLabels: { received: "קיבלתי", read: "אקרא" } }],
   2: [{ id: "balak", title: "פרשת בלק", portions: [],
-        wholeRefs: ["Numbers.22.1-25.9"], wholeLabel: "פרשת בלק — הטקסט המלא (במדבר כ״ב–כ״ה:ט)",
+        wholeRefs: ["Numbers.22.2-25.9"], wholeLabel: "פרשת בלק — הטקסט המלא (במדבר כ״ב:ב–כ״ה:ט)",
         statusLabels: { received: "קיבלתי", read: "אקרא" } }],
   3: [{ id: "nefesh", title: "תיקון הנפש",
-        note: "לפי החוברת שנתנאל שלח (תיקון הנפש ותפילת הפרנסה, כפי שיסדו רבינו יאשיהו פינטו): שש מצוות תמידיות, זוגות פרקי תהילים בחלוקה לחלקים, סיום, ותיקון מיוחד לפרנסה.",
+        note: "לפי החוברת שנתנאל שלח (תיקון הנפש ותפילת הפרנסה, כפי שיסדו רבינו יאשיהו פינטו): שש מצוות תמידיות, פרקי תהילים בחלוקה לחלקים, סיום, ותיקון מיוחד לפרנסה.",
         source: { label: "תיקון הנפש ותפילת הפרנסה (PDF)", url: SRC_TIKUN },
         intro: { label: "שש מצוות תמידיות", blocks: [{ paragraphs: NEFESH_INTRO }] },
         outro: { label: "סיום + תיקון מיוחד לפרנסה", blocks: [
@@ -89,8 +89,11 @@ const SCHEDULE = {
         ] },
         portions: [[1, 6, "א-ו"], [20, 24, "כ-כד"], [67, 91, "סז-צא"],
                    [100, 111, "ק-קיא"], [121, 144, "קכא-קמד"], [145, 150, "קמה-קנ"]]
-          .map(([a, b, label]) => ({ label, refs: [`Psalms.${a}`, `Psalms.${b}`],
-                                     refLabel: `תהילים ${label}` })) }],
+          .map(([a, b, label]) => ({
+            label,
+            refs: Array.from({ length: b - a + 1 }, (_, i) => `Psalms.${a + i}`),
+            refLabel: `תהילים ${label}`,
+          })) }],
   4: [{ id: "klali", title: "תיקון הכללי",
         portions: [[16, 32, "טז+לב"], [41, 42, "מא+מב"], [59, 77, "נט+עז"],
                    [90, 105, "צ+קה"], [137, 150, "קלז+קנ"]]
@@ -149,6 +152,7 @@ if (firebaseReady) {
   try {
     firebase.initializeApp(cfg.firebase);
     db = firebase.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch(console.warn);
   } catch (e) { console.error("Firebase init failed", e); }
 }
 const demoMode = !db;
@@ -177,6 +181,7 @@ $("#name-save").addEventListener("click", () => {
   localStorage.setItem("reader-name", v);
   $("#name-hint").textContent = `שלום ${v}! השם נשמר במכשיר הזה.`;
   toast("השם נשמר ✅");
+  syncToken().catch(console.warn);
   renderCurrent();
 });
 nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#name-save").click(); });
@@ -228,7 +233,7 @@ async function claimPortion(date, key) {
     });
     toast("החלק שלך ✅");
   } catch (e) {
-    toast(e.message === "mine" ? "כבר לקחת את החלק הזה" : "שגיאה, נסה שוב");
+    toast(e.message === "mine" ? "כבר לקחת את החלק הזה" : "אין חיבור, נסה שוב");
   }
 }
 async function unclaimPortion(date, key) {
@@ -249,7 +254,7 @@ async function unclaimPortion(date, key) {
       data.updatedAt = Date.now();
       tx.set(ref, data);
     }
-  }).catch(() => toast("שגיאה, נסה שוב"));
+  }).catch(() => toast("אין חיבור, נסה שוב"));
 }
 async function setStatus(date, sectionId, field, value) {
   if (!requireName()) return false;
@@ -270,7 +275,7 @@ async function setStatus(date, sectionId, field, value) {
       tx.set(ref, data);
     });
     return true;
-  } catch { toast("שגיאה בשמירה, נסה שוב"); return false; }
+  } catch { toast("אין חיבור, נסה שוב"); return false; }
 }
 
 /* ---------- תצוגת יום ---------- */
@@ -278,8 +283,18 @@ let currentTab = israelNow().hour >= 19 ? "tomorrow" : "today";
 let unsubscribe = null;
 let currentData = { claims: {}, statuses: {} };
 let currentDate = null;
+let pickedDate = null;
+function openDay(date) {
+  pickedDate = date;
+  currentTab = "day";
+  currentDate = null;
+  $("#history-view").hidden = true;
+  $("#day-view").hidden = false;
+  renderCurrent();
+}
 
 function dateForTab(tab) {
+  if (tab === "day") return pickedDate;
   const today = israelNow().date;
   return tab === "tomorrow" ? addDays(today, 1) : today;
 }
@@ -291,9 +306,15 @@ function renderDay(date, data) {
   let html = `<div class="card">
     <h2 class="day-title">יום ${DAY_NAMES[wd]}</h2>
     <p class="day-date">${prettyDate(date)}</p>`;
+  const friday = addDays(israelNow().date, -1);
+  if (israelNow().weekday === 6 && date !== friday) {
+    html += `<div class="row"><button class="btn btn-primary" data-open-friday type="button">סימון קריאה ליום שישי</button></div>`;
+  }
   if (!sections.length) {
     html += `<p class="empty-note">שבת — אין קריאה 🌙<br>נתראה ביום ראשון עם שירת הבריאה.</p></div>`;
     view.innerHTML = html;
+    view.querySelectorAll("[data-open-friday]").forEach((b) =>
+      b.addEventListener("click", () => openDay(friday)));
     return;
   }
   for (const sec of sections) {
@@ -373,6 +394,8 @@ function renderDay(date, data) {
     }));
   view.querySelectorAll("[data-read-whole]").forEach((b) =>
     b.addEventListener("click", () => openReader(date, b.dataset.readWhole, -1)));
+  view.querySelectorAll("[data-open-friday]").forEach((b) =>
+    b.addEventListener("click", () => openDay(addDays(israelNow().date, -1))));
 }
 
 function renderCurrent() {
@@ -431,19 +454,8 @@ async function renderHistory() {
       <span class="h-meta">${r.total ? `${r.taken}/${r.total} חלקים` : ""}${r.readCount ? `<br>${r.readCount} קראו` : ""}</span>
     </button>`).join("");
   view.querySelectorAll("[data-history]").forEach((b) =>
-    b.addEventListener("click", async () => {
-      const date = b.dataset.history;
-      let data = demoMode ? demoLoad(date) : { claims: {}, statuses: {} };
-      if (!demoMode) {
-        try {
-          const snap = await db.collection("days").doc(date).get();
-          if (snap.exists) data = snap.data();
-        } catch { /* ignore */ }
-      }
-      data.claims = data.claims || {}; data.statuses = data.statuses || {};
-      $("#history-view").hidden = true;
-      $("#day-view").hidden = false;
-      renderDay(date, data);
+    b.addEventListener("click", () => {
+      openDay(b.dataset.history);
       toast("צפייה ביום קודם — לחץ על לשונית כדי לחזור");
     }));
 }
@@ -599,7 +611,7 @@ async function openReader(date, sectionId, index) {
         const got = await fetchSefaria(ref);
         if (!firstRef) { firstRef = ref; versionTitle = got.versionTitle; license = got.license; }
         if ((block.refs || []).length > 1)
-          html += `<h4 class="reader-ref">${esc(ref.replace(/_/g, " "))}</h4>`;
+          html += `<h4 class="reader-ref">${esc(/^Psalms\.(\d+)$/.test(ref) ? `תהילים פרק ${ref.split(".")[1]}` : ref.replace(/_/g, " "))}</h4>`;
         html += got.paragraphs.map((p) => `<p class="reader-p">${esc(p)}</p>`).join("");
       }
       rendered.push(html);
@@ -646,45 +658,55 @@ function updateNotifyUi() {
   }
   if (Notification.permission === "granted") {
     btn.textContent = "התזכורות פעילות ✅";
-    status.textContent = "תקבל תזכורת ב־19:00 לקריאת מחר וב־12:00 למי שעוד לא קרא.";
+    status.textContent = "תקבל תזכורת ב־19:00 לקריאת מחר וב־12:00 תזכורת לסמן קראתי.";
   } else if (Notification.permission === "denied") {
     btn.disabled = true;
     status.textContent = "ההתראות חסומות בהגדרות הדפדפן/הטלפון. אפשר לשחרר בהגדרות האתר.";
   }
+}
+let onMessageBound = false;
+async function syncToken() {
+  if (demoMode || !cfg.vapidKey || String(cfg.vapidKey).startsWith("PASTE_")) return false;
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
+  if (Notification.permission !== "granted" || !firebase.messaging.isSupported()) return false;
+  if (!(await registerServiceWorker())) return false;
+  const registration = await navigator.serviceWorker.ready;
+  const messaging = firebase.messaging();
+  const token = await messaging.getToken({ vapidKey: cfg.vapidKey, serviceWorkerRegistration: registration });
+  if (!token) return false;
+  const id = await sha256Hex(token);
+  await db.collection("tokens").doc(id).set({
+    token, name: myName || "",
+    userAgent: navigator.userAgent.slice(0, 200), updatedAt: Date.now(),
+  });
+  localStorage.setItem("fcm-token-id", id);
+  if (!onMessageBound) {
+    onMessageBound = true;
+    messaging.onMessage((payload) => {
+      const d = payload.data || {};
+      toast(`${d.title || "תזכורת קריאה"} — ${d.body || ""}`);
+    });
+  }
+  return true;
 }
 $("#notify-btn").addEventListener("click", async () => {
   if (demoMode || !cfg.vapidKey || String(cfg.vapidKey).startsWith("PASTE_")) {
     toast("עדיין לא הוגדר Firebase/VAPID בקובץ config.js (README שלבים 1–3)");
     return;
   }
-  if (!firebase.messaging.isSupported()) {
+  if (!("Notification" in window) || !firebase.messaging.isSupported()) {
     toast("הדפדפן לא תומך בהתראות Push. באייפון פתח מהאייקון במסך הבית.");
     return;
   }
   try {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") { updateNotifyUi(); toast("לא אושרו התראות"); return; }
-    const registration = await registerServiceWorker();
-    const messaging = firebase.messaging();
-    const token = await messaging.getToken({
-      vapidKey: cfg.vapidKey,
-      serviceWorkerRegistration: registration || undefined,
-    });
-    if (!token) { toast("לא התקבל טוקן התראות, נסה שוב"); return; }
-    const id = await sha256Hex(token);
-    await db.collection("tokens").doc(id).set({
-      token,
-      name: myName || "",
-      userAgent: navigator.userAgent.slice(0, 200),
-      updatedAt: Date.now(),
-    });
-    localStorage.setItem("fcm-token-id", id);
-    updateNotifyUi();
-    toast("התזכורות הופעלו ✅");
-    messaging.onMessage((payload) => {
-      const n = payload.notification || {};
-      toast(`${n.title || "תזכורת קריאה"} — ${n.body || ""}`);
-    });
+    if (await syncToken()) {
+      updateNotifyUi();
+      toast("התזכורות הופעלו ✅");
+    } else {
+      toast("לא התקבל טוקן התראות, נסה שוב");
+    }
   } catch (e) {
     console.error(e);
     toast("שגיאה בהפעלת התזכורות. בדוק VAPID ושהאתר ב-HTTPS.");
@@ -710,6 +732,7 @@ $("#install-btn").addEventListener("click", async () => {
 if (demoMode) $("#demo-banner").hidden = false;
 updateNotifyUi();
 registerServiceWorker();
+syncToken().catch(console.warn);
 renderCurrent();
 // רענון כשחוזרים לאפליקציה (למשל אחרי 19:00 הלשונית מתחלפת למחר)
 document.addEventListener("visibilitychange", () => {
