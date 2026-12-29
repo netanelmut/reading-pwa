@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """שליחת תזכורות Push לקבוצת הקריאה דרך Firebase Cloud Messaging.
 
-רץ מ-GitHub Actions כל שעה; הסקריפט בודק את השעה ב-Asia/Jerusalem
+רץ מ-GitHub Actions כל 15 דקות; הסקריפט בודק את השעה ב-Asia/Jerusalem
 (כך שעון קיץ/חורף מטופל אוטומטית) ושולח רק בחלונות הנכונים:
   * 19:00 בימים א׳–ה׳  -> תזכורת לקריאת מחר (ב׳–ו׳)
   * 09:00 ביום שישי     -> ספר דברים
@@ -137,50 +137,56 @@ def main() -> int:
     db = init_firebase()
 
     # הגנת כפילות: יצירת מסמך החלון; אם קיים — כבר נשלח.
+    from google.api_core.exceptions import AlreadyExists
+
     sent_ref = db.collection("sent").document(slot_id)
     try:
         sent_ref.create({"title": title, "at": now.isoformat()})
-    except Exception:
-        print(f"החלון {slot_id} כבר נשלח בעבר — מדלגים.")
+    except AlreadyExists:
+        print(f"החלון {slot_id} כבר נשלח — מדלגים.")
         return 0
-
-    token_docs = list(db.collection("tokens").stream())
-    tokens = [(d.id, d.to_dict().get("token")) for d in token_docs]
-    tokens = [(doc_id, t) for doc_id, t in tokens if t]
-    if not tokens:
-        print("אין טוקנים רשומים עדיין — אף אחד לא הפעיל תזכורות באפליקציה.")
-        return 0
-    print(f"שולחים ל-{len(tokens)} מכשירים…")
-
-    app_url = os.environ.get("APP_URL", "").strip()
-    webpush = None
-    if app_url.startswith("https://"):
-        webpush = messaging.WebpushConfig(
-            headers={"Urgency": "high"},
-            fcm_options=messaging.WebpushFCMOptions(link=app_url))
 
     sent_ok = 0
     dead = []
-    for i in range(0, len(tokens), 500):  # מגבלת FCM למנה
-        batch = tokens[i:i + 500]
-        message = messaging.MulticastMessage(
-            tokens=[t for _, t in batch],
-            # data-only: ה-service worker מציג פעם אחת (עם אייקון/רטט)
-            data={"title": title, "body": body, "url": app_url or "./index.html"},
-            webpush=webpush,
+    try:
+        token_docs = list(db.collection("tokens").stream())
+        tokens = [(d.id, d.to_dict().get("token")) for d in token_docs]
+        tokens = [(doc_id, t) for doc_id, t in tokens if t]
+        if not tokens:
+            print("אין טוקנים רשומים עדיין — אף אחד לא הפעיל תזכורות באפליקציה.")
+            sent_ref.delete()
+            return 0
+        print(f"שולחים ל-{len(tokens)} מכשירים…")
+
+        app_url = os.environ.get("APP_URL", "").strip()
+        link = app_url if app_url.startswith("https://") else None
+        webpush = messaging.WebpushConfig(
+            headers={"Urgency": "high"},
+            fcm_options=messaging.WebpushFCMOptions(link=link) if link else None,
         )
-        response = messaging.send_each_for_multicast(message)
-        sent_ok += response.success_count
-        for (doc_id, _), result in zip(batch, response.responses):
-            if not result.success:
-                code = getattr(result.exception, "code", "") or ""
-                print(f"  נכשל {doc_id[:8]}…: {code} {result.exception}")
-                if code in ("messaging/registration-token-not-registered",
-                            "messaging/invalid-registration-token",
-                            "messaging/invalid-argument"):
-                    dead.append(doc_id)
-    for doc_id in dead:
-        db.collection("tokens").document(doc_id).delete()
+
+        for i in range(0, len(tokens), 500):  # מגבלת FCM למנה
+            batch = tokens[i:i + 500]
+            message = messaging.MulticastMessage(
+                tokens=[t for _, t in batch],
+                # data-only: ה-service worker מציג פעם אחת (עם אייקון/רטט)
+                data={"title": title, "body": body, "url": app_url or "./index.html"},
+                webpush=webpush,
+            )
+            response = messaging.send_each_for_multicast(message)
+            sent_ok += response.success_count
+            for (doc_id, _), result in zip(batch, response.responses):
+                if not result.success:
+                    print(f"  נכשל {doc_id[:8]}…: {result.exception}")
+                    if isinstance(result.exception, (messaging.UnregisteredError,
+                                                     messaging.SenderIdMismatchError)):
+                        dead.append(doc_id)
+        for doc_id in dead:
+            db.collection("tokens").document(doc_id).delete()
+    except Exception:
+        if sent_ok == 0:
+            sent_ref.delete()
+        raise
     if sent_ok == 0:
         sent_ref.delete()
         print("אף מכשיר לא קיבל — מחקנו את סימון החלון כדי לנסות שוב בריצה הבאה.")
