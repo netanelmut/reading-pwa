@@ -4,7 +4,7 @@ importScripts("config.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
-const APP_CACHE = "reading-pwa-v6";
+const APP_CACHE = "reading-pwa-v7";
 const TEXT_CACHE = "sefaria-texts-v1";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
@@ -30,6 +30,19 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
+
+  if (url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/")) {
+    event.respondWith(
+      caches.open(APP_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const res = await fetch(event.request);
+        if (res.ok || res.type === "opaque") cache.put(event.request, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
 
   // טקסטי Sefaria: מטמון תחילה (הטקסט לא משתנה), רענון ברקע
   if (url.hostname === "www.sefaria.org" && url.pathname.startsWith("/api/")) {

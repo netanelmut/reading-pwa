@@ -52,7 +52,7 @@
       <div class="row row-between">
         <div>
           <strong>🔔 תזכורות לטלפון</strong>
-          <p class="hint" id="notify-status">תזכורת ב־19:00 לקריאת מחר, וב־12:00 למי שעוד לא קרא.</p>
+          <p class="hint" id="notify-status">תזכורת ב־19:00 לקריאת מחר, וב־12:00 תזכורת לסמן קראתי.</p>
         </div>
         <button id="notify-btn" class="btn btn-primary" type="button">הפעל תזכורות</button>
       </div>
@@ -78,7 +78,7 @@
             </ol>
           </div>
         </div>
-      <p style='text-align:center;color:#8aa'>גרסה 1.1</p></details>
+      <p style='text-align:center;color:#8aa'>גרסה 1.2</p></details>
     </section>
 
     </details>
@@ -123,11 +123,11 @@
 </section>
 <script>
 (function(){
-var target=null,heading=null;
+var target=null,heading=null,estimated=false;
 function bearing(lat,lon){var la1=lat*Math.PI/180,la2=31.7767*Math.PI/180,dl=(35.2345-lon)*Math.PI/180;var y=Math.sin(dl)*Math.cos(la2),x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl);return (Math.atan2(y,x)*180/Math.PI+360)%360}
-function draw(){if(target==null)return;var rot=heading==null?target:target-heading;document.getElementById('needle').style.transform='translate(-50%,-100%) rotate('+rot+'deg)';document.getElementById('compass-info').textContent='כיוון ירושלים: '+Math.round(target)+'°'+(heading==null?' (החזק את הטלפון לכיוון צפון)':'')}
+function draw(){if(target==null)return;var rot=heading==null?target:target-heading;document.getElementById('needle').style.transform='translate(-50%,-100%) rotate('+rot+'deg)';document.getElementById('compass-info').textContent='כיוון ירושלים: '+Math.round(target)+'°'+(estimated?' (כיוון משוער, ללא מיקום)':'')+(heading==null?' (החזק את הטלפון לכיוון צפון)':'')}
 document.getElementById('compass-btn').onclick=function(){
- if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){target=bearing(p.coords.latitude,p.coords.longitude);draw()},function(){target=103;draw()});
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){estimated=false;target=bearing(p.coords.latitude,p.coords.longitude);draw()},function(){estimated=true;target=bearing(32.08,34.80);draw()});else{estimated=true;target=bearing(32.08,34.80);draw()}
  function start(){window.addEventListener('deviceorientationabsolute',function(e){if(e.alpha!=null){heading=(360-e.alpha)%360;draw()}},true);window.addEventListener('deviceorientation',function(e){if(e.webkitCompassHeading!=null){heading=e.webkitCompassHeading;draw()}},true)}
  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().then(start);else start();
 };
@@ -147,17 +147,21 @@ const parts=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long"
 const d=+parts.find(x=>x.type==="day").value,m=parts.find(x=>x.type==="month").value,y=+parts.find(x=>x.type==="year").value;
 document.getElementById("hebrew-date").textContent=`${G[d]} ב${m} ${Y(y)}`})()</script>
 <script>
-const YAHRZEITS=[{day:12,month:"סיוון",name:"מרדכי בן נעמי"},{day:22,month:"ניסן",name:"מנצור (מנשה) בן גוהר"},{day:22,month:"טבת",name:"נחמיה שם טוב"},{day:8,month:"טבת",name:"קרן בת יפה"},{day:4,month:"טבת",name:"מזל דוד"},{day:4,month:"חשוון",name:"חנה בת דניאל ושרונה"},{day:20,month:"אב",name:"שרה רביב (דדש) בת שמואל"},{day:20,month:"אלול",name:"שרה המדאני כהן בת גוהר"},{day:28,month:"תמוז",name:"מרדכי (סירוס) בן מונבר"},{day:23,month:"חשוון",name:"ניסן גלעדי בן רחל"},{day:8,month:"טבת",name:"עזיזה (ליזה) בת מולקי"},{day:21,month:"שבט",name:"שלמה בן מונבר"},{day:4,month:"אדר",name:"מרים בת חנום"},{day:29,month:"אב",name:"יוסף בן מרים"},{day:15,month:"אדר",name:"רפאל (רפול) בן יוחנן"},{day:6,month:"תשרי",name:"טוראן בת משה חיים"},{day:6,month:"טבת",name:"יוחנן בן חנום"},{day:11,month:"ניסן",name:"אבינועם בן נעמי"},{day:10,month:"אייר",name:"עידן בן מיטל"},{day:2,month:"חשוון",name:"שרה בת גוהר"},{day:29,month:"ניסן",name:"יעקב בן בגום"},{day:3,month:"חשוון",name:"גליה בת פנינה"},{day:17,month:"אלול",name:"משה (מוסא) רפאל בן שושנה"},{day:16,month:"חשוון",name:"דוד בן רחל מלמד"}];
+const YAHRZEITS=[{day:12,month:"סיוון",name:"מרדכי בן נעמי"},{day:22,month:"ניסן",name:"מנצור (מנשה) בן גוהר"},{day:22,month:"טבת",name:"נחמיה שם טוב"},{day:8,month:"טבת",name:"קרן בת יפה"},{day:4,month:"טבת",name:"מזל דוד",female:true},{day:4,month:"חשוון",name:"חנה בת דניאל ושרונה"},{day:20,month:"אב",name:"שרה רביב (דדש) בת שמואל"},{day:20,month:"אלול",name:"שרה המדאני כהן בת גוהר"},{day:28,month:"תמוז",name:"מרדכי (סירוס) בן מונבר"},{day:23,month:"חשוון",name:"ניסן גלעדי בן רחל"},{day:8,month:"טבת",name:"עזיזה (ליזה) בת מולקי"},{day:21,month:"שבט",name:"שלמה בן מונבר"},{day:4,month:"אדר",name:"מרים בת חנום"},{day:29,month:"אב",name:"יוסף בן מרים"},{day:15,month:"אדר",name:"רפאל (רפול) בן יוחנן"},{day:6,month:"תשרי",name:"טוראן בת משה חיים"},{day:6,month:"טבת",name:"יוחנן בן חנום"},{day:11,month:"ניסן",name:"אבינועם בן נעמי"},{day:10,month:"אייר",name:"עידן בן מיטל"},{day:2,month:"חשוון",name:"שרה בת גוהר"},{day:29,month:"ניסן",name:"יעקב בן בגום"},{day:3,month:"חשוון",name:"גליה בת פנינה"},{day:17,month:"אלול",name:"משה (מוסא) רפאל בן שושנה"},{day:16,month:"חשוון",name:"דוד בן רחל מלמד"}];
 const parts=new Intl.DateTimeFormat("he-u-ca-hebrew",{day:"numeric",month:"long"}).formatToParts(new Date());
 const d=+parts.find(x=>x.type==="day").value, m=parts.find(x=>x.type==="month").value;
-const hit=YAHRZEITS.filter(y=>y.day===d&&(y.month==="אדר"?(m.includes("אדר")&&!m.includes("ב")):m.includes(y.month)));
-if(hit.length)document.getElementById("yahrzeit").textContent=hit.map(y=>`הקריאה היא לעילוי נשמת ${y.name} ז״ל, שהיום יום פקודתו`).join(" · ");
+const hit = YAHRZEITS.filter((y) => y.day === d && (y.month === "אדר"
+  ? (m === "אדר" || m.startsWith("אדר ב"))
+  : m.includes(y.month)));
+if(hit.length)document.getElementById("yahrzeit").textContent = hit.map((y) => {
+  const f = y.female || y.name.includes(" בת ");
+  return `הקריאה היא לעילוי נשמת ${y.name} ${f ? "ע״ה" : "ז״ל"}, שהיום יום ${f ? "פקודתה" : "פקודתו"}`;
+}).join(" · ");
 </script>
 <script>
 const FAMILIES=["דונל","שמיר","עקליאן","סרוסי","ראדטאלב","חקק","מיתר","קורן","ללזרי","מוטחדה","כהן","מלמד"];
-const dayNum=Math.floor(Date.now()/86400000);
-let seed=dayNum; const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
-document.getElementById("header-subtitle").textContent="להצלחת משפחת "+FAMILIES[Math.floor(rnd()*FAMILIES.length)];
+const i = Math.floor(Date.parse(israelNow().date) / 86400000) % FAMILIES.length;
+document.getElementById("header-subtitle").textContent = "להצלחת משפחת " + FAMILIES[i];
 </script>
 </body>
 </html>
