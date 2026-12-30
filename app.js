@@ -62,6 +62,20 @@ const PARNASA_END = [
   "להגיד 7 פעמים ישר והפוך: ויהי ה׳ את יוסף ויהי איש מצליח ויהי בבית אדניו המצרי (בראשית לט, ב); והפוך: המצרי אדניו בבית ויהי מצליח איש ויהי יוסף את ה׳ ויהי.",
 ];
 
+
+function hebrewNumeral(n) {
+  const ones = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"];
+  const tens = ["", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ"];
+  const hundreds = ["", "ק", "ר", "ש", "ת"];
+  let s = "";
+  while (n >= 400) { s += "ת"; n -= 400; }
+  s += hundreds[Math.floor(n / 100)]; n %= 100;
+  if (n === 15) return s + "טו";
+  if (n === 16) return s + "טז";
+  s += tens[Math.floor(n / 10)] + ones[n % 10];
+  return s;
+}
+
 const SCHEDULE = {
   0: [{ id: "shirat", title: "שירת הבריאה",
         source: { label: "פרק שירה – שירת הבריאה השלם, נר להצדיק", url: SRC_SHIRA },
@@ -611,7 +625,7 @@ async function openReader(date, sectionId, index) {
         const got = await fetchSefaria(ref);
         if (!firstRef) { firstRef = ref; versionTitle = got.versionTitle; license = got.license; }
         if ((block.refs || []).length > 1)
-          html += `<h4 class="reader-ref">${esc(/^Psalms\.(\d+)$/.test(ref) ? `תהילים פרק ${ref.split(".")[1]}` : ref.replace(/_/g, " "))}</h4>`;
+          html += `<h4 class="reader-ref">${esc(/^Psalms\.(\d+)$/.test(ref) ? `תהילים פרק ${hebrewNumeral(Number(ref.split(".")[1]))}` : ref.replace(/_/g, " "))}</h4>`;
         html += got.paragraphs.map((p) => `<p class="reader-p">${esc(p)}</p>`).join("");
       }
       rendered.push(html);
