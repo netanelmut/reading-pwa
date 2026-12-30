@@ -65,6 +65,12 @@ def decide_slot(now: datetime):
             "מוצאי שבת: ספר דברים 📖",
             "מי שקרא בשבת, סמנו קראתי ✅ באפליקציה.",
         )
+    if now.hour in (16, 17) and wd in (0, 1, 2, 3, 4, 5):  # תזכורת אישית למי שלא סימן
+        return (
+            f"{date}-personal",
+            f"עוד לא סימנת קראתי: {READING_TITLES[wd]} 📖",
+            "תזכורת אישית — סמן קראתי ✅ באפליקציה.",
+        )
     if now.hour in (12, 13) and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
         return (
             f"{date}-noon",
@@ -150,6 +156,12 @@ def main() -> int:
     dead = []
     try:
         token_docs = list(db.collection("tokens").stream())
+        if slot_id.endswith("-personal"):
+            day = db.collection("days").document(now.strftime("%Y-%m-%d")).get()
+            statuses = (day.to_dict() or {}).get("statuses", {}) if day.exists else {}
+            read_names = {s.get("name") for s in statuses.values() if s.get("read")}
+            token_docs = [d for d in token_docs if d.to_dict().get("name") and d.to_dict().get("name") not in read_names]
+            print(f"תזכורת אישית: {len(read_names)} סימנו קראתי, שולחים ל-{len(token_docs)} שלא סימנו.")
         tokens = [(d.id, d.to_dict().get("token")) for d in token_docs]
         tokens = [(doc_id, t) for doc_id, t in tokens if t]
         if not tokens:
