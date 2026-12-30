@@ -624,8 +624,6 @@ async function openReader(date, sectionId, index) {
          ${firstRef ? `טקסט תהילים/פרק שירה: <a href="https://www.sefaria.org/${esc(firstRef)}" target="_blank" rel="noopener">Sefaria.org</a>
          ${versionTitle ? `· מהדורה: ${esc(versionTitle)}` : ""}
          ${license ? `· רישיון: ${esc(license)}` : ""}<br>` : ""}
-         ${section.source ? `מקור הנוסח והסדר: <a href="${esc(section.source.url)}" target="_blank" rel="noopener">${esc(section.source.label)}</a><br>` : ""}
-         הטקסט נטען מהמקור ונטמן במכשיר לקריאה גם בלי אינטרנט.
        </div>`;
   } catch (e) {
     body.innerHTML = `<p class="empty-note">לא הצלחתי לטעון את הטקסט.<br>
