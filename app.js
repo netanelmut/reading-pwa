@@ -86,10 +86,10 @@ const SCHEDULE = {
           label, refs: [`Perek_Shirah.${i + 1}`], refLabel: `פרק שירה, פרק ${label}` })) }],
   1: [{ id: "ramban", title: "איגרת הרמב״ן", portions: [],
         wholeRefs: ["Iggeret_HaRamban"], wholeLabel: "איגרת הרמב״ן — הטקסט המלא",
-        statusLabels: { received: "קיבלתי", read: "אקרא" } }],
+        statusLabels: { received: "קיבלתי", read: "קראתי ✅" } }],
   2: [{ id: "balak", title: "פרשת בלק", portions: [],
         wholeRefs: ["Numbers.22.2-25.9"], wholeLabel: "פרשת בלק — הטקסט המלא (במדבר כ״ב:ב–כ״ה:ט)",
-        statusLabels: { received: "קיבלתי", read: "אקרא" } }],
+        statusLabels: { received: "קיבלתי", read: "קראתי ✅" } }],
   3: [{ id: "nefesh", title: "תיקון הנפש",
         note: "תיקון הנפש ותפילת הפרנסה, כפי שיסדו רבינו יאשיהו פינטו: שש מצוות תמידיות, פרקי תהילים בחלוקה לחלקים, סיום, ותיקון מיוחד לפרנסה.",
         source: { label: "תיקון הנפש ותפילת הפרנסה (PDF)", url: SRC_TIKUN },
@@ -159,8 +159,9 @@ function prettyDate(dateStr) {
 
 /* ---------- מצב / Firebase ---------- */
 const cfg = (globalThis.APP_CONFIG || {});
-const firebaseReady = !!(cfg.firebase && cfg.firebase.apiKey &&
-  !String(cfg.firebase.apiKey).startsWith("PASTE_") && globalThis.firebase);
+const hasFirebaseConfig = !!(cfg.firebase && cfg.firebase.apiKey &&
+  !String(cfg.firebase.apiKey).startsWith("PASTE_"));
+const firebaseReady = !!(hasFirebaseConfig && globalThis.firebase);
 let db = null;
 if (firebaseReady) {
   try {
@@ -169,7 +170,8 @@ if (firebaseReady) {
     db.enablePersistence({ synchronizeTabs: true }).catch(console.warn);
   } catch (e) { console.error("Firebase init failed", e); }
 }
-const demoMode = !db;
+const demoMode = !db && !hasFirebaseConfig;
+const offlineMode = !db && hasFirebaseConfig;
 
 function demoLoad(date) {
   try { return JSON.parse(localStorage.getItem("demo-day-" + date)) || { claims: {}, statuses: {} }; }
@@ -222,10 +224,24 @@ function statusKey(sectionId, name) {
 /* ---------- פעולות על המצב המשותף ---------- */
 // בחירה מרובה: כמה אנשים יכולים לקחת את אותו חלק. claims[key] הוא מערך.
 // תאימות לאחור: ערך ישן כאובייקט יחיד מנורמל למערך.
-function claimList(v) { return !v ? [] : (Array.isArray(v) ? v : [v]); }
+function claimList(v) {
+  return (!v ? [] : (Array.isArray(v) ? v : [v]))
+    .filter((c) => c && typeof c === "object" && typeof c.name === "string");
+}
+function sanitizeDayData(data) {
+  const d = (data && typeof data === "object") ? data : {};
+  d.claims = (d.claims && typeof d.claims === "object" && !Array.isArray(d.claims)) ? d.claims : {};
+  d.statuses = (d.statuses && typeof d.statuses === "object" && !Array.isArray(d.statuses)) ? d.statuses : {};
+  for (const k of Object.keys(d.statuses)) {
+    const s = d.statuses[k];
+    if (!s || typeof s !== "object" || Array.isArray(s) || typeof s.name !== "string") delete d.statuses[k];
+  }
+  return d;
+}
 
 async function claimPortion(date, key) {
   if (!requireName()) return;
+  if (offlineMode) { toast("אין חיבור, נסה שוב"); return; }
   if (demoMode) {
     const d = demoLoad(date);
     const list = claimList(d.claims[key]);
@@ -251,6 +267,7 @@ async function claimPortion(date, key) {
   }
 }
 async function unclaimPortion(date, key) {
+  if (offlineMode) { toast("אין חיבור, נסה שוב"); return; }
   if (demoMode) {
     const d = demoLoad(date);
     const rest = claimList(d.claims[key]).filter((c) => c.name !== myName);
@@ -273,6 +290,7 @@ async function unclaimPortion(date, key) {
 async function setStatus(date, sectionId, field, value) {
   if (!requireName()) return false;
   const key = statusKey(sectionId, myName);
+  if (offlineMode) { toast("אין חיבור, נסה שוב"); return false; }
   if (demoMode) {
     const d = demoLoad(date);
     d.statuses[key] = { ...(d.statuses[key] || {}), name: myName, [field]: value };
@@ -421,6 +439,11 @@ function renderCurrent() {
 function subscribeDay(date) {
   currentDate = date;
   if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  if (offlineMode) {
+    currentData = { claims: {}, statuses: {} };
+    $("#day-view").innerHTML = `<div class="card"><p class="empty-note">אין חיבור. בדוק את האינטרנט ונסה שוב.</p></div>`;
+    return;
+  }
   if (demoMode) {
     currentData = demoLoad(date);
     renderDay(date, currentData);
@@ -429,9 +452,7 @@ function subscribeDay(date) {
   $("#day-view").innerHTML = `<div class="card"><p class="empty-note">טוען…</p></div>`;
   unsubscribe = db.collection("days").doc(date).onSnapshot(
     (snap) => {
-      currentData = snap.exists ? snap.data() : { claims: {}, statuses: {} };
-      currentData.claims = currentData.claims || {};
-      currentData.statuses = currentData.statuses || {};
+      currentData = sanitizeDayData(snap.exists ? snap.data() : { claims: {}, statuses: {} });
       if (currentTab !== "history") renderDay(date, currentData);
     },
     () => { $("#day-view").innerHTML =
@@ -450,6 +471,7 @@ async function renderHistory() {
     const sections = SCHEDULE[wd] || [];
     let data = { claims: {}, statuses: {} };
     if (demoMode) data = demoLoad(date);
+    else if (offlineMode) data = { claims: {}, statuses: {} };
     else {
       try {
         const snap = await db.collection("days").doc(date).get();
@@ -458,7 +480,8 @@ async function renderHistory() {
     }
     const total = sections.reduce((s, sec) => s + sec.portions.length, 0);
     const taken = Object.keys(data.claims || {}).length;
-    const readCount = Object.values(data.statuses || {}).filter((s) => s.read).length;
+    data = sanitizeDayData(data);
+    const readCount = Object.values(data.statuses || {}).filter((s) => s && typeof s === "object" && s.read).length;
     rows.push({ date, wd, sections, total, taken, readCount });
   }
   view.innerHTML = rows.map((r) => `
@@ -678,6 +701,7 @@ function updateNotifyUi() {
 }
 let onMessageBound = false;
 async function syncToken() {
+  if (offlineMode) return false;
   if (demoMode || !cfg.vapidKey || String(cfg.vapidKey).startsWith("PASTE_")) return false;
   if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
   if (Notification.permission !== "granted" || !firebase.messaging.isSupported()) return false;
@@ -696,12 +720,28 @@ async function syncToken() {
     onMessageBound = true;
     messaging.onMessage((payload) => {
       const d = payload.data || {};
-      toast(`${d.title || "תזכורת קריאה"} — ${d.body || ""}`);
+      const title = d.title || "תזכורת קריאה 📖";
+      const body = d.body || "";
+      toast(`${title} — ${body}`);
+      if ("serviceWorker" in navigator && Notification.permission === "granted") {
+        navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, {
+          body,
+          icon: "icons/icon-192.png",
+          badge: "icons/badge2.png",
+          tag: "reading-reminder",
+          renotify: true,
+          dir: "rtl",
+          lang: "he",
+          vibrate: [200, 100, 200, 100, 400],
+          data: { url: d.url || "./index.html" },
+        })).catch(console.warn);
+      }
     });
   }
   return true;
 }
 $("#notify-btn").addEventListener("click", async () => {
+  if (offlineMode) { toast("אין חיבור, נסה שוב"); return; }
   if (demoMode || !cfg.vapidKey || String(cfg.vapidKey).startsWith("PASTE_")) {
     toast("עדיין לא הוגדר Firebase/VAPID בקובץ config.js (README שלבים 1–3)");
     return;
@@ -742,6 +782,11 @@ $("#install-btn").addEventListener("click", async () => {
 
 /* ---------- אתחול ---------- */
 if (demoMode) $("#demo-banner").hidden = false;
+if (offlineMode) {
+  const b = $("#demo-banner");
+  b.innerHTML = "⚠️ <strong>אין חיבור:</strong> לא נטענו ספריות Firebase (אולי אין אינטרנט). הסימונים לא יישמרו עד שיהיה חיבור — נסה לרענן.";
+  b.hidden = false;
+}
 updateNotifyUi();
 registerServiceWorker();
 syncToken().catch(console.warn);

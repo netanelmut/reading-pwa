@@ -4,12 +4,15 @@ importScripts("config.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
-const APP_CACHE = "reading-pwa-v7";
+const APP_CACHE = "reading-pwa-v8";
 const TEXT_CACHE = "sefaria-texts-v1";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
   "./icons/apple-touch-icon.png", "./icons/logo.jpg",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js",
 ];
 
 self.addEventListener("install", (event) => {
@@ -83,7 +86,7 @@ if (cfg.firebase && cfg.firebase.apiKey && !String(cfg.firebase.apiKey).startsWi
   messaging.onBackgroundMessage((payload) => {
     const n = payload.notification || {};
     const data = payload.data || {};
-    self.registration.showNotification(n.title || data.title || "תזכורת קריאה 📖", {
+    return self.registration.showNotification(n.title || data.title || "תזכורת קריאה 📖", {
       body: n.body || data.body || "",
       icon: "https://netanelmut.github.io/reading-pwa/icons/icon-192.png",
       badge: "https://netanelmut.github.io/reading-pwa/icons/badge2.png",

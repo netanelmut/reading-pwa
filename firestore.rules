@@ -14,8 +14,9 @@ service cloud.firestore {
     }
 
     match /days/{date} {
-      allow read: if true;
-      allow create, update: if isDayData(request.resource.data);
+      allow read: if date.matches('^\\d{4}-\\d{2}-\\d{2}$');
+      allow create, update: if date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isDayData(request.resource.data);
       allow delete: if false;
     }
 
@@ -27,7 +28,10 @@ service cloud.firestore {
             .hasOnly(['token', 'name', 'userAgent', 'updatedAt'])
         && request.resource.data.token is string
         && request.resource.data.token.size() > 20
-        && request.resource.data.token.size() < 4096;
+        && request.resource.data.token.size() < 4096
+        && (!('name' in request.resource.data)
+            || (request.resource.data.name is string
+                && request.resource.data.name.size() <= 40));
     }
 
     match /sent/{slotId} {
