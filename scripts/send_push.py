@@ -34,44 +34,67 @@ READING_TITLES = {
 }
 DAY_NAMES = {0: "ראשון", 1: "שני", 2: "שלישי", 3: "רביעי", 4: "חמישי", 5: "שישי"}
 
+# ימי טוב בישראל 2027 — לא שולחים תזכורות (כמו שבת).
+# לעדכן מדי שנה: פסח א׳/ז׳, שבועות, ראש השנה א׳/ב׳, יום כיפור,
+# סוכות א׳, שמיני עצרת/שמחת תורה.
+HOLIDAYS_2027 = {
+    "2027-04-22", "2027-04-28",  # פסח
+    "2027-06-11",                # שבועות
+    "2027-10-02", "2027-10-03",  # ראש השנה
+    "2027-10-11",                # יום כיפור
+    "2027-10-16",                # סוכות
+    "2027-10-23",                # שמיני עצרת
+}
+# ערבי חג: תזכורת הערב (19:00) כבר בתוך החג — לא שולחים אותה.
+HOLIDAY_EVES_2027 = {"2027-04-21", "2027-06-10", "2027-10-10"}
+
 
 def reading_weekday(dt: datetime) -> int:
     """ראשון=0 ... שבת=6"""
     return (dt.weekday() + 1) % 7
 
 
+def in_window(now: datetime, hour: int) -> bool:
+    """חלון של שעתיים מהשעה העגולה, עם סבילות 5 דקות קדימה
+    (הרצה שהופעלה דקה מוקדם, למשל 15:59, עדיין נתפסת)."""
+    m = now.hour * 60 + now.minute
+    return hour * 60 - 5 <= m < hour * 60 + 120
+
+
 def decide_slot(now: datetime):
     """מחזיר (slot_id, title, body) או None אם עכשיו לא זמן תזכורת."""
     wd = reading_weekday(now)
     date = now.strftime("%Y-%m-%d")
+    if date in HOLIDAYS_2027:
+        return None
     # חלון של שעתיים לכל תזכורת: GitHub מעכב/מדלג על ריצות מתוזמנות,
     # והגנת הכפילות ב-Firestore מונעת שליחה כפולה בתוך החלון.
-    if now.hour in (19, 20) and wd in (0, 1, 2, 3, 4):  # א׳–ה׳ בערב -> מחר ב׳–ו׳
+    if in_window(now, 19) and wd in (0, 1, 2, 3, 4) and date not in HOLIDAY_EVES_2027:  # א׳–ה׳ בערב -> מחר ב׳–ו׳
         tomorrow = wd + 1
         return (
             f"{date}-evening",
             f"מחר יום {DAY_NAMES[tomorrow]}: {READING_TITLES[tomorrow]} 📖",
             "היכנסו לאפליקציה, קחו חלק וסמנו קיבלתי.",
         )
-    if now.hour in (9, 10) and wd == 5:  # שישי בבוקר
+    if in_window(now, 9) and wd == 5:  # שישי בבוקר
         return (
             f"{date}-friday",
             "יום שישי: ספר דברים 📖",
             "היכנסו לאפליקציה, קחו פרשה וסמנו קיבלתי. גם שיר השירים היום.",
         )
-    if now.hour in (21, 22) and wd == 6:  # מוצאי שבת -> סימון קראתי על ספר דברים של שישי
+    if in_window(now, 21) and wd == 6:  # מוצאי שבת -> סימון קראתי על ספר דברים של שישי
         return (
             f"{date}-motzei-shabbat",
             "מוצאי שבת: ספר דברים 📖",
             "מי שקרא בשבת, סמנו קראתי ✅ באפליקציה.",
         )
-    if now.hour in (16, 17) and wd in (0, 1, 2, 3, 4, 5):  # תזכורת אישית למי שלא סימן
+    if in_window(now, 16) and wd in (0, 1, 2, 3, 4):  # אישית א׳–ה׳ בלבד; בשישי עלולה ליפול בשבת בחורף
         return (
             f"{date}-personal",
             f"עוד לא סימנת קראתי: {READING_TITLES[wd]} 📖",
             "תזכורת אישית — סמן קראתי ✅ באפליקציה.",
         )
-    if now.hour in (12, 13) and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
+    if in_window(now, 12) and wd in (0, 1, 2, 3, 4, 5):  # א׳–ו׳ בצהריים
         return (
             f"{date}-noon",
             f"תזכורת קריאה יומית: {READING_TITLES[wd]}",
@@ -159,11 +182,18 @@ def main() -> int:
         if slot_id.endswith("-personal"):
             day = db.collection("days").document(now.strftime("%Y-%m-%d")).get()
             statuses = (day.to_dict() or {}).get("statuses", {}) if day.exists else {}
-            read_names = {s.get("name") for s in statuses.values() if s.get("read")}
-            token_docs = [d for d in token_docs if d.to_dict().get("name") and d.to_dict().get("name") not in read_names]
+            if not isinstance(statuses, dict):
+                statuses = {}
+            read_names = {s.get("name") for s in statuses.values()
+                          if isinstance(s, dict) and s.get("read")
+                          and isinstance(s.get("name"), str)}
+            token_docs = [d for d in token_docs
+                          if isinstance(d.to_dict().get("name"), str)
+                          and d.to_dict().get("name")
+                          and d.to_dict().get("name") not in read_names]
             print(f"תזכורת אישית: {len(read_names)} סימנו קראתי, שולחים ל-{len(token_docs)} שלא סימנו.")
         tokens = [(d.id, d.to_dict().get("token")) for d in token_docs]
-        tokens = [(doc_id, t) for doc_id, t in tokens if t]
+        tokens = [(doc_id, t) for doc_id, t in tokens if isinstance(t, str) and t]
         if not tokens:
             print("אין טוקנים רשומים עדיין — אף אחד לא הפעיל תזכורות באפליקציה.")
             sent_ref.delete()
