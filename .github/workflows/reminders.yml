@@ -12,8 +12,8 @@ on:
       slot:
         description: "איזו תזכורת לשלוח עכשיו (לבדיקה)"
         type: choice
-        default: test
-        options: [test, evening, noon, friday, auto]
+        default: auto
+        options: [auto, test, evening, noon, friday]
 
 permissions:
   contents: read
