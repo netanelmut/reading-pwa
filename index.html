@@ -78,7 +78,7 @@
             </ol>
           </div>
         </div>
-      <p style='text-align:center;color:#8aa'>גרסה 1.11</p></details>
+      <p style='text-align:center;color:#8aa'>גרסה 1.12</p></details>
     </section>
 
     </details>
@@ -159,13 +159,13 @@ const hit = YAHRZEITS.filter((y) => y.day === d && (y.month === "אדר"
   : m.includes(y.month)));
 if(hit.length)document.getElementById("yahrzeit").textContent = hit.map((y) => {
   const f = y.female || y.name.includes(" בת ");
-  return `הקריאה היא לעילוי נשמת ${y.name} ${f ? "ע״ה" : "ז״ל"}, שהיום יום ${f ? "פקודתה" : "פקודתו"}`;
+  return `הקריאה היא לעילוי נשמת ${y.name} ${f ? "ע״ה" : "ז״ל"}, שהיום יום ${f ? "פקודתה" : "פקודתו"}.`;
 }).join(" · ");
 </script>
 <script>
 const FAMILIES=["דונל","שמיר","עקליאן","סרוסי","ראדטאלב","חקק","מיתר","קורן","ללזרי","מוטחדה","כהן","מלמד"];
 const i = Math.floor(Date.parse(israelNow().date) / 86400000) % FAMILIES.length;
-document.getElementById("header-subtitle").textContent = "להצלחת משפחת " + FAMILIES[i];
+document.getElementById("header-subtitle").textContent = "להצלחת משפחת " + FAMILIES[i] + ".";
 </script>
 </body>
 </html>
